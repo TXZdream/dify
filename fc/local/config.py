@@ -1,6 +1,7 @@
 """Build an isolated local test project from Dify 1.21.0 docker/ defaults."""
 
 import json
+import os
 import secrets
 import subprocess
 from pathlib import Path
@@ -53,6 +54,10 @@ CONSOLE_API_URL=http://127.0.0.1:18761""",
         "./inline.py:/app/api/services/app_generate_service.py:ro"
     )
     services["api"]["environment"]["PLUGIN_DAEMON_URL"] = "http://plugin_daemon:5002"
+    if trial := os.getenv("FC_TRIAL_IMAGE"):
+        daemon = services["plugin_daemon"]
+        daemon["image"] = trial
+        daemon["command"] = ["/bin/bash", "-c", "/app/commandline migrate && exec /app/main"]
     services["mock"] = dict(
         image=services["plugin_daemon"]["image"],
         volumes=["./mock.py:/mock.py:ro"],

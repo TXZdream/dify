@@ -47,13 +47,28 @@ jobs:
               sha256sum /app/main /app/commandline /usr/bin/tini "$UV_PATH"
               python3 -c "import dify_plugin, tiktoken; print(tiktoken.get_encoding(\"cl100k_base\").n_vocab)"
               python3 -m venv /tmp/testenv
-              dpkg-query -W
             ' > "$RUNNER_TEMP/$(echo "$image" | sha256sum | cut -c1-12).check"
           done
           diff -u "$RUNNER_TEMP"/*.check
-          docker run --rm --network none "$IMAGE" /bin/bash -ec 'test -x /gate'
+          docker run --rm --network none "$IMAGE" /bin/bash -ec '
+            test -x /gate
+            for tool in ffmpeg gcc g++ cmake make; do
+              if command -v "$tool"; then exit 1; fi
+            done
+          '
           if docker run --rm --network none "$IMAGE" > "$RUNNER_TEMP/gate.log" 2>&1; then exit 1; fi
           grep -F 'PROBE_TENANT and SERVER_KEY required' "$RUNNER_TEMP/gate.log"
+      - name: Install OpenAI Compatible 0.0.92 and test cold start
+        working-directory: docker
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          python3 -c 'import requests'
+          FC_TRIAL_IMAGE="$IMAGE" bash ../fc/local/bootstrap.sh
+      - name: Restore plugin volume with empty Redis and offline package installation
+        working-directory: docker
+        timeout-minutes: 7
+        run: bash ../fc/local/restore.sh
       - name: Publish isolated trial tag and measure compressed layers
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,5 +78,5 @@ jobs:
           docker push "$IMAGE"
           docker buildx imagetools inspect --raw "$IMAGE" > "$RUNNER_TEMP/manifest.json"
           size=$(jq -er '[.layers[].size] | add' "$RUNNER_TEMP/manifest.json")
-          echo "Compressed bytes: $size (baseline 688869167)" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$size" -lt 688869167
+          echo "Compressed bytes: $size (baseline 597243348)" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$size" -lt 597243348

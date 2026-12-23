@@ -1,6 +1,7 @@
 """Switch a bootstrapped local stack to the guarded plugin startup."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from uuid import UUID
@@ -30,7 +31,8 @@ tenant = subprocess.check_output(
 ).strip()
 daemon["environment"]["PROBE_TENANT"] = str(UUID(tenant))
 daemon["command"] = ["/gate"]
-daemon["volumes"] = ["plugins:/app/storage", "./gate:/gate:ro"]
+if not os.getenv("FC_TRIAL_IMAGE"):
+    daemon["volumes"] = ["plugins:/app/storage", "./gate:/gate:ro"]
 daemon["healthcheck"] = {
     "test": [
         "CMD",

@@ -13,14 +13,19 @@ echo '8d0505a7e6ab3f57f8933757262c1b0240f31f1ff6a4f0e2362074911d01e677  openai.d
 patch -o inline.py ../api/services/app_generate_service.py < "$lab/debug-inline.patch"
 cp "$lab/mock.py" .
 chmod 644 inline.py mock.py
-CGO_ENABLED=0 go build -o gate "$lab/gate.go"
-chmod 755 gate
+if [[ -z ${FC_TRIAL_IMAGE:-} ]]; then
+    CGO_ENABLED=0 go build -o gate "$lab/gate.go"
+    chmod 755 gate
+fi
 python3 "$lab/config.py"
 openssl rand -hex 16 >pass
 d up -d --wait --wait-timeout 150 db_postgres redis
 d run --rm --no-deps -u 0 --entrypoint chown plugin_daemon 1001:1001 /app/storage
 d run --rm --no-deps -u 0 --entrypoint chown api 1001:1001 /app/api/storage
 d up -d plugin_daemon mock api
+if [[ -n ${FC_TRIAL_IMAGE:-} ]]; then
+    test "$(docker inspect -f '{{.Image}}' probe-plugin_daemon-1)" = "$(docker image inspect -f '{{.Id}}' "$FC_TRIAL_IMAGE")"
+fi
 for i in {1..150}; do
     if curl -fs --max-time 2 http://127.0.0.1:18761/health; then break; fi
     sleep 1
