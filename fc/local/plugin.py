@@ -1,3 +1,5 @@
+import time
+from requests import HTTPError
 from probe import call, edge, node, run, save, start, sys
 
 prov = "langgenius/openai_api_compatible/openai_api_compatible"
@@ -6,35 +8,40 @@ models = prefix + "/model-providers/" + prov + "/models"
 pr = prefix + "/plugin"
 if "install" in sys.argv:
     res = call(pr + "/upload/pkg", files={"pkg": open("openai.difypkg", "rb")})
-    print(list(res))
-    print(
-        str(
-            call(
-                pr + "/install/pkg",
-                {"plugin_unique_identifiers": [res["unique_identifier"]]},
-            )
-        )[:240]
+    install = call(
+        pr + "/install/pkg", {"plugin_unique_identifiers": [res["unique_identifier"]]}
     )
+    if not install["all_installed"]:
+        for _ in range(120):
+            task = call(pr + "/tasks/" + install["task_id"])["task"]
+            if task["status"] == "success":
+                print("Plugin installation completed")
+                break
+            if task["status"] == "failed":
+                raise RuntimeError("Plugin installation failed")
+            time.sleep(1)
+        else:
+            raise TimeoutError("Plugin installation")
 responses = "responses" in sys.argv
 model_name = "probe-responses" if responses else "probe"
 if "bind" in sys.argv:
-    payload = dict(model=model_name, model_type="llm")
-    print(
+    creds = dict(
+        api_key="mock",
+        endpoint_url="http://mock:8888/v1",
+        mode="chat",
+        context_size="4096",
+        max_tokens_to_sample="512",
+    )
+    if responses:
+        creds["api_type"] = "responses"
+    try:
         call(
             models + "/credentials",
-            dict(
-                **payload,
-                credentials=dict(
-                    api_key="mock",
-                    endpoint_url="http://mock:8888/v1",
-                    mode="chat",
-                    api_type="responses" if responses else "chat_completions",
-                    context_size="4096",
-                    max_tokens_to_sample="512",
-                ),
-            ),
+            dict(model=model_name, model_type="llm", credentials=creds),
         )
-    )
+    except HTTPError as exc:
+        print("Mock binding failed", model_name, exc.response.text[:400])
+        raise
 if "llm" in sys.argv:
     llm = node(
         "3",

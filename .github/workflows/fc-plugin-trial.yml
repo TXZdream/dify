@@ -69,6 +69,9 @@ jobs:
         working-directory: docker
         timeout-minutes: 7
         run: bash ../fc/local/preinstall.sh
+      - name: Show mock endpoint status on failure
+        if: failure()
+        run: docker logs probe-mock-1 2>&1 | tail -20
       - name: Publish isolated trial tag and measure compressed layers
         env:
           GH_TOKEN: ${{ github.token }}
