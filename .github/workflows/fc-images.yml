@@ -1,0 +1,77 @@
+name: Dify FC images
+on:
+  push:
+    branches: [codex/dify-fc]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: fc-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    if: github.repository == 'TXZdream/dify' && github.ref == 'refs/heads/codex/dify-fc'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [api, web, plugin-daemon]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        if: matrix.component == 'plugin-daemon'
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Build and check
+        env:
+          COMPONENT: ${{ matrix.component }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/txzdream/dify-$COMPONENT:fc-$GITHUB_SHA"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          case "$COMPONENT" in
+            api)
+              git apply --check fc/local/debug-inline.patch
+              git apply fc/local/debug-inline.patch
+              file=api/Dockerfile
+              context=.
+              ;;
+            web)
+              file=web/Dockerfile
+              context=.
+              ;;
+            plugin-daemon)
+              go test fc/local/gate.go fc/local/gate_test.go
+              CGO_ENABLED=0 go build -trimpath -o fc/gate fc/local/gate.go
+              file=fc/Plugin.Dockerfile
+              context=fc
+              ;;
+          esac
+          docker build --platform linux/amd64 -f "$file" -t "$image" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --build-arg "COMMIT_SHA=$GITHUB_SHA" "$context"
+          case "$COMPONENT" in
+            api) docker run --rm --entrypoint python "$image" -c 'import ast,pathlib; s=pathlib.Path("/app/api/services/app_generate_service.py").read_text(); ast.parse(s); assert "if streaming and invoke_from != InvokeFrom.DEBUGGER:" in s' ;;
+            web) docker run --rm --entrypoint node "$image" --version ;;
+            plugin-daemon) docker run --rm --entrypoint sh "$image" -c 'test -x /gate && test -x /app/main' ;;
+          esac
+      - name: Publish immutable build reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE" | tee "$RUNNER_TEMP/push.log"
+          digest=$(awk '/digest: sha256:/{print $3}' "$RUNNER_TEMP/push.log" | tail -1)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "${IMAGE%:*}@$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "FC_IMAGE=${IMAGE%:*}@$digest"

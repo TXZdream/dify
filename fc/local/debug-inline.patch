@@ -1,0 +1,20 @@
+--- a/api/services/app_generate_service.py
++++ b/api/services/app_generate_service.py
+@@ -444,7 +444,7 @@
+                             "_installed_workspace_id",
+                         }
+                     }
+-                if streaming:
++                if streaming and invoke_from != InvokeFrom.DEBUGGER:
+                     payload = AppExecutionParams.new(
+                         app_model=app_model,
+                         workflow=workflow,
+@@ -494,7 +494,7 @@
+                             execution_identity=build_workflow_execution_identity(user),
+                             args=args,
+                             invoke_from=invoke_from,
+-                            streaming=False,
++                            streaming=streaming,
+                             root_node_id=root_node_id,
+                             workflow_run_id=workflow_run_id,
+                             call_depth=0,
