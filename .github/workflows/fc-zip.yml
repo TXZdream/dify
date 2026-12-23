@@ -1,0 +1,36 @@
+name: Dify FC ZIP
+on:
+  push:
+    branches: [codex/dify-fc-zip]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dify-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    if: github.repository == 'TXZdream/dify' && github.ref == 'refs/heads/codex/dify-fc-zip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          enable-cache: false
+      - name: Package three Debian 12 functions
+        run: bash fc/zip/build.sh
+      - name: Verify ZIPs with PostgreSQL, Redis and both model APIs
+        run: bash fc/zip/smoke.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dify-fc-${{ github.sha }}
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
