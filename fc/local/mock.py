@@ -10,7 +10,7 @@ class Mock(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/responses":
             if not data.get("input"):
                 return self.send_error(400)
-            return self.responses(data, stream)
+            return self.send_responses_api(data, stream)
         if self.path != "/v1/chat/completions":
             return self.send_error(404)
         self.send_response(200)
@@ -52,7 +52,7 @@ class Mock(http.server.BaseHTTPRequestHandler):
         else:
             self.wfile.write(json.dumps(body).encode())
 
-    def responses(self, data, stream):
+    def send_responses_api(self, data, stream):
         self.send_response(200)
         self.send_header(
             "Content-Type", "text/event-stream" if stream else "application/json"
