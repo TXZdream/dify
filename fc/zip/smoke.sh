@@ -33,7 +33,7 @@ for name,folder in (("plugin_daemon","plugin"),("web","web"),("api","api")):
 p.write_text(json.dumps(d))
 PY
 d() { docker compose -p probe -f probe.json "$@"; }
-trap 'd logs --tail 35 web plugin_daemon api mock 2>&1 | cut -c1-230 || true' EXIT
+trap 'd logs --tail 60 web plugin_daemon api mock 2>&1 | cut -c1-230 || true' EXIT
 d up -d --wait --wait-timeout 120 db_postgres redis
 d up -d web plugin_daemon api mock
 curl -fsS --retry-all-errors --retry 12 --retry-connrefused --retry-delay 2 --max-time 10 -o /dev/null http://127.0.0.1:18762/signin

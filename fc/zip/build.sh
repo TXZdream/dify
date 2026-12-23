@@ -33,8 +33,9 @@ mv "$work/api/.venv/lib/python3.13/site-packages" "$work/libs/site"
 mkdir -p "$work/libs/lib"; mv "$work/libs/python3.13" "$work/libs/lib/"
 # Include shared libraries absent from a minimal Debian runtime, without replacing glibc.
 docker run --rm --entrypoint sh ghcr.io/txzdream/dify-api@sha256:87354a496fdbf7c7b9639c3373cea8106757441650bddeed1eed2db1b6f4c962 \
-  -ec 'cd /usr/lib/x86_64-linux-gnu; for f in libmagic.so.1 libgmp.so.10 libmpc.so.3 libmpfr.so.6 libgomp.so.1 libsqlite3.so.0 libexpat.so.1 libbz2.so.1.0 libffi.so.8 liblzma.so.5 libuuid.so.1 libstdc++.so.6; do if test -f "$f"; then echo "$f"; fi; done | tar -chf - -T -' | tar -xf - -C "$work/libs"
+  -ec 'cd /usr/lib/x86_64-linux-gnu; for f in libssl.so.3 libcrypto.so.3 libcom_err.so.2 libk5crypto.so.3 libgssapi_krb5.so.2 libkrb5.so.3 libkrb5support.so.0 libkeyutils.so.1 libldap-2.5.so.0 liblber-2.5.so.0 libsasl2.so.2 libnsl.so.2 libtirpc.so.3 libcrypt.so.1 libdb-5.3.so libtinfo.so.6 libreadline.so.8 libncursesw.so.6 libgdbm.so.6 libbrotlidec.so.1 libbrotlicommon.so.1 libzstd.so.1 libmagic.so.1 libgmp.so.10 libmpc.so.3 libmpfr.so.6 libgomp.so.1 libsqlite3.so.0 libexpat.so.1 libbz2.so.1.0 libffi.so.8 liblzma.so.5 libuuid.so.1 libstdc++.so.6; do if test -f "$f"; then echo "$f"; fi; done | tar -chf - -T -' | tar -xf - -C "$work/libs"
 docker run --rm --entrypoint cat ghcr.io/txzdream/dify-api@sha256:87354a496fdbf7c7b9639c3373cea8106757441650bddeed1eed2db1b6f4c962 /usr/share/misc/magic.mgc > "$work/libs/magic.mgc"
+docker run --rm --entrypoint cat ghcr.io/txzdream/dify-api@sha256:87354a496fdbf7c7b9639c3373cea8106757441650bddeed1eed2db1b6f4c962 /etc/ssl/certs/ca-certificates.crt > "$work/libs/ca.pem"
 for name in api web plugin; do
     cp "$work/start-$name" "$work/$name/bootstrap"
     chmod +x "$work/$name/bootstrap"
