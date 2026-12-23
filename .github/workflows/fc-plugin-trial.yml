@@ -1,0 +1,67 @@
+name: FC plugin image trial
+on:
+  push:
+    branches: [codex/dify-plugin-slim]
+    paths: ['fc/**', '.github/workflows/fc-plugin-trial.yml']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  trial:
+    if: github.repository == 'TXZdream/dify'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Build trial
+        run: |
+          set -euo pipefail
+          go test fc/local/gate.go fc/local/gate_test.go
+          CGO_ENABLED=0 go build -trimpath -o fc/gate fc/local/gate.go
+          image="ghcr.io/txzdream/dify-plugin-daemon:trial-$GITHUB_SHA"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build --provenance=false --platform linux/amd64 -f fc/Plugin.Dockerfile -t "$image" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" fc
+      - name: Compare runtime to pinned upstream
+        run: |
+          set -euo pipefail
+          upstream=$(awk 'NR==1 {print $2}' fc/Plugin.Dockerfile)
+          for image in "$upstream" "$IMAGE"; do
+            docker run --rm --network none "$image" /bin/bash -ec '
+              test "$(id -un)" = dify
+              test "$PWD" = /app
+              test -w /app && test -w "$HOME"
+              test -x "$UV_PATH"
+              test -x /app/main && test -x /app/commandline
+              mkdir -p /app/storage/cwd && touch /app/storage/cwd/test
+              id
+              sha256sum /app/main /app/commandline /usr/bin/tini "$UV_PATH"
+              python3 -c "import dify_plugin, tiktoken; print(tiktoken.get_encoding(\"cl100k_base\").n_vocab)"
+              python3 -m venv /tmp/testenv
+              dpkg-query -W
+            ' > "$RUNNER_TEMP/$(echo "$image" | sha256sum | cut -c1-12).check"
+          done
+          diff -u "$RUNNER_TEMP"/*.check
+          docker run --rm --network none "$IMAGE" /bin/bash -ec 'test -x /gate'
+          if docker run --rm --network none "$IMAGE" > "$RUNNER_TEMP/gate.log" 2>&1; then exit 1; fi
+          grep -F 'PROBE_TENANT and SERVER_KEY required' "$RUNNER_TEMP/gate.log"
+      - name: Publish isolated trial tag and measure compressed layers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          docker buildx imagetools inspect --raw "$IMAGE" > "$RUNNER_TEMP/manifest.json"
+          size=$(jq -er '[.layers[].size] | add' "$RUNNER_TEMP/manifest.json")
+          echo "Compressed bytes: $size (baseline 688869167)" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$size" -lt 688869167
