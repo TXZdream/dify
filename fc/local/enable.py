@@ -36,7 +36,7 @@ if not os.getenv("FC_TRIAL_IMAGE"):
 daemon["healthcheck"] = {
     "test": [
         "CMD",
-        "/usr/bin/python3",
+        "/code/python/bin/python3.12" if os.getenv("FC_TRIAL_IMAGE") == "zip" else "/usr/bin/python3",
         "-c",
         'import urllib.request; urllib.request.urlopen("http://127.0.0.1:5002/readyz",timeout=1)',
     ],

@@ -22,7 +22,7 @@ cp "$(command -v node)" "$work/web/node"
 sed -i 's|exec node /app/|exec /code/node /code/|' "$work/web/entrypoint.sh"
 extract plugin-daemon 4de4ba2ef5776ea3756da114f3a74e34515767ac627a183da411187e9b966578 \
   /app/. plugin /usr/local/bin/uv plugin/uv
-sed 's|exec.Command("/app/main")|exec.Command("/code/main")|' fc/local/gate.go > "$work/gate.go"
+sed 's|exec.Command("/app/main")|exec.Command("/bin/bash", "/code/bootstrap", "daemon")|' fc/local/gate.go > "$work/gate.go"
 CGO_ENABLED=0 go build -trimpath -o "$work/plugin/gate" "$work/gate.go"
 uv python install 3.12 --install-dir "$work/py" --no-bin
 cp -a "$work"/py/cpython-3.12.*-linux-x86_64-gnu "$work/plugin/python"

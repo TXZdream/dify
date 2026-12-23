@@ -4,6 +4,10 @@ export HOME=/tmp LOG_FILE=/tmp/dify-plugin.log PLATFORM=local GIN_MODE=release U
 export PATH="/code/python/bin:/code:$PATH" PYTHONDONTWRITEBYTECODE=1
 export PLUGIN_STORAGE_LOCAL_ROOT=/tmp/storage PLUGIN_WORKING_PATH=/tmp/storage/cwd
 cd /tmp
+# Accept requests before copying the plugin environment into writable storage.
+if [[ ${DIFY_BOOTSTRAP:-false} != true && ${1:-} != daemon ]]; then
+    exec /code/gate
+fi
 if [[ ! -f /tmp/.prepared ]]; then
     cp -R /code/storage /tmp/
     chmod -R u+rwX /tmp/storage
@@ -16,6 +20,5 @@ if [[ ! -f /tmp/.prepared ]]; then
 fi
 if [[ ${DIFY_BOOTSTRAP:-false} == true ]]; then
     /code/commandline migrate
-    exec /code/main
 fi
-exec /code/gate
+exec /code/main
