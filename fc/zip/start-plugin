@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eu
-export HOME=/tmp PLATFORM=local GIN_MODE=release UV_PATH=/code/uv UV_OFFLINE=1 PIP_NO_INDEX=1 TIKTOKEN_CACHE_DIR=/code/.tiktoken
+export HOME=/tmp LOG_FILE=/tmp/dify-plugin.log PLATFORM=local GIN_MODE=release UV_PATH=/code/uv UV_OFFLINE=1 PIP_NO_INDEX=1 TIKTOKEN_CACHE_DIR=/code/.tiktoken
 export PATH="/code/python/bin:/code:$PATH" PYTHONDONTWRITEBYTECODE=1
 export PLUGIN_STORAGE_LOCAL_ROOT=/tmp/storage PLUGIN_WORKING_PATH=/tmp/storage/cwd
 cd /tmp

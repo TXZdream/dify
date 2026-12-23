@@ -33,16 +33,17 @@ for name,folder in (("plugin_daemon","plugin"),("web","web"),("api","api")):
 p.write_text(json.dumps(d))
 PY
 d() { docker compose -p probe -f probe.json "$@"; }
-trap 'd logs --tail 60 web plugin_daemon api mock 2>&1 | cut -c1-230 || true' EXIT
+trap 'd logs --tail 60 web plugin_daemon api mock 2>&1 | cut -c1-230 || true; d exec -T plugin_daemon tail -20 /tmp/dify-plugin.log || true' EXIT
 d up -d --wait --wait-timeout 120 db_postgres redis
+d exec -T db_postgres createdb -U postgres dify_plugin
 d up -d web plugin_daemon api mock
-curl -fsS --retry-all-errors --retry 12 --retry-connrefused --retry-delay 2 --max-time 10 -o /dev/null http://127.0.0.1:18762/signin
 for i in {1..100}; do
     if curl -fs --max-time 4 http://127.0.0.1:18761/health; then break; fi
     if [[ -n $(d ps --status exited -q) ]]; then false; fi
     sleep 2
 done
 curl -fsS http://127.0.0.1:18761/health
+curl -fsS --retry-all-errors --retry 12 --retry-connrefused --retry-delay 2 --max-time 10 -o /dev/null http://127.0.0.1:18762/signin
 curl -fsSL --retry 3 'https://marketplace.dify.ai/api/v1/plugins/download?unique_identifier=langgenius/openai_api_compatible:0.0.92@bbb7f06933fe6911112e85a527e607eb210a0eadc6adf1fcee2d7d25220aa3ef' -o openai.difypkg
 echo '8d0505a7e6ab3f57f8933757262c1b0240f31f1ff6a4f0e2362074911d01e677  openai.difypkg' | sha256sum -c -
 openssl rand -hex 16 > pass
