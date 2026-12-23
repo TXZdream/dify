@@ -65,10 +65,10 @@ jobs:
           set -euo pipefail
           python3 -c 'import requests'
           FC_TRIAL_IMAGE="$IMAGE" bash ../fc/local/bootstrap.sh
-      - name: Restore plugin volume with empty Redis and offline package installation
+      - name: Bake plugin and verify both protocols without plugin mounts or package downloads
         working-directory: docker
         timeout-minutes: 7
-        run: bash ../fc/local/restore.sh
+        run: bash ../fc/local/preinstall.sh
       - name: Publish isolated trial tag and measure compressed layers
         env:
           GH_TOKEN: ${{ github.token }}

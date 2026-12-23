@@ -11,7 +11,9 @@ import requests
 
 def count():
     result = subprocess.run(["docker", "logs", "probe-mock-1"], capture_output=True)
-    return result.stderr.count(b"POST /v1/chat/completions ")
+    result.check_returncode()
+    path = b"/v1/responses" if "responses" in sys.argv else b"/v1/chat/completions"
+    return result.stderr.count(b"POST " + path + b" ")
 
 
 def run(i):
@@ -50,7 +52,7 @@ if __name__ == "__main__":
             "-p",
             "probe",
             "-f",
-            "probe.json",
+            sys.argv[2] if len(sys.argv) > 2 else "probe.json",
             "up",
             "--no-deps",
             "-d",
@@ -64,6 +66,7 @@ if __name__ == "__main__":
         results = list(pool.map(run, range(n)))
     calls = count() - before
     print(
+        "responses" if "responses" in sys.argv else "chat/completions",
         "recreate",
         round(start - t, 2),
         "s, runs:",

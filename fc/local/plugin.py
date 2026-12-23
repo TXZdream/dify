@@ -15,8 +15,10 @@ if "install" in sys.argv:
             )
         )[:240]
     )
+responses = "responses" in sys.argv
+model_name = "probe-responses" if responses else "probe"
 if "bind" in sys.argv:
-    payload = dict(model="probe", model_type="llm")
+    payload = dict(model=model_name, model_type="llm")
     print(
         call(
             models + "/credentials",
@@ -26,6 +28,7 @@ if "bind" in sys.argv:
                     api_key="mock",
                     endpoint_url="http://mock:8888/v1",
                     mode="chat",
+                    api_type="responses" if responses else "chat_completions",
                     context_size="4096",
                     max_tokens_to_sample="512",
                 ),
@@ -36,7 +39,7 @@ if "llm" in sys.argv:
     llm = node(
         "3",
         "llm",
-        model=dict(provider=prov, name="probe", mode="chat", completion_params={}),
+        model=dict(provider=prov, name=model_name, mode="chat", completion_params={}),
         prompt_template=[dict(role="user", text="{{#1.text#}}")],
         context={"enabled": False, "variable_selector": []},
         vision={"enabled": False},

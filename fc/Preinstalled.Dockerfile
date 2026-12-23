@@ -1,0 +1,4 @@
+ARG BASE
+FROM ${BASE}
+COPY --chown=1001:1001 storage/ /app/storage/
+ENV UV_OFFLINE=1 PIP_NO_INDEX=1
