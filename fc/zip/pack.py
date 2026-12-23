@@ -1,4 +1,6 @@
 """Split installed Python dependencies across FC layers without splitting packages."""
+
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -15,7 +17,11 @@ manifest = {"revision": os.environ["GITHUB_SHA"], "files": {}}
 
 def archive(name, src):
     target = out / (name + ".zip")
-    subprocess.run(["zip", "-qy", "-6", "-r", str(target), ".", "-x", "*/__pycache__/*", "*.pyc"], cwd=src, check=True)
+    subprocess.run(
+        ["zip", "-qy", "-2", "-r", str(target), ".", "-x", "*/__pycache__/*", "*.pyc"],
+        cwd=src,
+        check=True,
+    )
     size = target.stat().st_size
     with zipfile.ZipFile(target) as z:
         expanded = sum(f.file_size for f in z.infolist())
@@ -28,22 +34,36 @@ def archive(name, src):
 
 
 def weight(src):
-    return sum(f.stat().st_size for f in src.rglob("*") if f.is_file() and "__pycache__" not in f.parts and f.suffix != ".pyc")
+    return sum(
+        f.stat().st_size
+        for f in src.rglob("*")
+        if f.is_file() and "__pycache__" not in f.parts and f.suffix != ".pyc"
+    )
 
 
-for name in ["web", "plugin", "api"]:
-    if name == "api":
-        shutil.rmtree(work / "api/.venv")
-    archive(name, work / name)
+shutil.rmtree(work / "api/.venv")
 site = work / "libs/site"
-bins = [work / "libs", work / "extras1", work / "extras2", work / "extras3"]
-sizes = [weight(bins[0]) - weight(site), 0, 0, 0]
-for p in sorted(site.iterdir(), key=weight, reverse=True):
+bins = [
+    work / "libs",
+    work / "extras1",
+    work / "extras2",
+    work / "extras3",
+    work / "api",
+]
+sizes = [weight(bins[0]) - weight(site), 0, 0, 0, weight(work / "api")]
+packages = [
+    (weight(p) if p.is_dir() else p.stat().st_size, p)
+    for p in site.iterdir()
+    if p.name != "__pycache__"
+]
+for size, p in sorted(packages, reverse=True):
     i = sizes.index(min(sizes))
-    sizes[i] += weight(p)
+    sizes[i] += size
     if i:
         (bins[i] / "site").mkdir(parents=True, exist_ok=True)
         p.rename(bins[i] / "site" / p.name)
-for i, folder in enumerate(bins):
-    archive(f"api-layer-{i}", folder)
-(out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+jobs = [(name, work / name) for name in ("api", "plugin", "web")]
+jobs += [(f"api-layer-{i}", folder) for i, folder in enumerate(bins[:4])]
+with ThreadPoolExecutor(max_workers=3) as pool:
+    list(pool.map(lambda pair: archive(*pair), jobs))
+(out / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True))

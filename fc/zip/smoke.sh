@@ -20,6 +20,7 @@ d=json.loads(p.read_text())
 s=d["services"]
 s["web"]=dict(ports=["127.0.0.1:18762:3000"],environment={"DEPLOY_ENV":"PRODUCTION","CONSOLE_API_URL":"http://api:5001","APP_API_URL":"http://api:5001"})
 s["mock"]["image"]="python:3.12-slim-bookworm"
+s["mock"]["entrypoint"]=["python3","/mock.py"]
 for name,folder in (("plugin_daemon","plugin"),("web","web"),("api","api")):
     service=s[name]
     service.update(image="debian:bookworm-slim", entrypoint=["/bin/bash","/code/bootstrap"],command=[],user="1001:1001",volumes=[f"{base}/{folder}:/code:ro"])
@@ -32,10 +33,10 @@ for name,folder in (("plugin_daemon","plugin"),("web","web"),("api","api")):
 p.write_text(json.dumps(d))
 PY
 d() { docker compose -p probe -f probe.json "$@"; }
-trap 'd logs --tail 30 web plugin_daemon api 2>&1 | grep -Ei "error|failed|missing|cannot|permission|not found|exception|no such|traceback" | cut -c1-230 || true' ERR
+trap 'd logs --tail 35 web plugin_daemon api mock 2>&1 | cut -c1-230 || true' EXIT
 d up -d --wait --wait-timeout 120 db_postgres redis
 d up -d web plugin_daemon api mock
-curl -fsS --retry 20 --retry-connrefused --retry-delay 2 --max-time 10 -o /dev/null http://127.0.0.1:18762/signin
+curl -fsS --retry-all-errors --retry 12 --retry-connrefused --retry-delay 2 --max-time 10 -o /dev/null http://127.0.0.1:18762/signin
 for i in {1..100}; do
     if curl -fs --max-time 4 http://127.0.0.1:18761/health; then break; fi
     if [[ -n $(d ps --status exited -q) ]]; then false; fi

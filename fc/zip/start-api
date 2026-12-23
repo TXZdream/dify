@@ -2,7 +2,7 @@
 set -eu
 cd /code
 export HOME=/tmp FLASK_APP=app.py PYTHONDONTWRITEBYTECODE=1 GIT_PYTHON_REFRESH=quiet
-export PYTHONHOME=/opt PYTHONPATH=/code:/opt/site LD_LIBRARY_PATH=/opt:${LD_LIBRARY_PATH:-}
+export PYTHONHOME=/opt PYTHONPATH=/code:/code/site:/opt/site LD_LIBRARY_PATH=/opt:${LD_LIBRARY_PATH:-}
 export MAGIC=/opt/magic.mgc NLTK_DATA=/opt/nltk_data TIKTOKEN_CACHE_DIR=/code/.tiktoken_cache
 export PATH="/code:$PATH"
 if [[ ${MIGRATION_ENABLED:-false} == true ]]; then ./python3.13 -m flask upgrade-db; fi

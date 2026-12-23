@@ -3,6 +3,9 @@
 set -euo pipefail
 work="$RUNNER_TEMP/native"
 mkdir -p "$work"/{api,web,plugin,libs} dist
+for runtime in debian:bookworm-slim python:3.12-slim-bookworm postgres:15-alpine redis:6-alpine; do
+    docker pull "$runtime" >/dev/null &
+done
 cp fc/zip/start-* "$work/"
 extract() {
     local name=$1 digest=$2 cid

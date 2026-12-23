@@ -34,3 +34,24 @@ jobs:
           path: dist/
           compression-level: 0
           if-no-files-found: error
+  publish:
+    needs: native
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: dify-fc-${{ github.sha }}
+          path: dist
+      - name: Publish verified ZIP assets only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum manifest.json
+          gh release create "fc-zip-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "FC ZIP ${GITHUB_SHA:0:12}" \
+            --notes "Linux amd64, Debian 12. Dify FC workflow trial. Use with the matching manifest." \
+            manifest.json api.zip web.zip plugin.zip api-layer-{0,1,2,3}.zip
