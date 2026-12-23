@@ -29,7 +29,8 @@ for name,folder in (("plugin_daemon","plugin"),("web","web"),("api","api")):
         service["volumes"].append(f"{base}/layer:/opt:ro")
         service["environment"].update(OPENDAL_FS_ROOT="/tmp/storage",MIGRATION_ENABLED="true")
     if folder=="plugin":
-        service["environment"]["DIFY_BOOTSTRAP"]="true"
+        service["environment"].update(DIFY_BOOTSTRAP="true", SERVER_PORT="9000")
+        s["api"]["environment"]["PLUGIN_DAEMON_URL"]="http://plugin_daemon:9000"
 p.write_text(json.dumps(d))
 PY
 d() { docker compose -p probe -f probe.json "$@"; }

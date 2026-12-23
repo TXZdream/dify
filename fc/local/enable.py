@@ -33,12 +33,13 @@ daemon["environment"]["PROBE_TENANT"] = str(UUID(tenant))
 daemon["command"] = ["/gate"]
 if not os.getenv("FC_TRIAL_IMAGE"):
     daemon["volumes"] = ["plugins:/app/storage", "./gate:/gate:ro"]
+port = int(daemon["environment"].get("SERVER_PORT", 5002))
 daemon["healthcheck"] = {
     "test": [
         "CMD",
         "/code/python/bin/python3.12" if os.getenv("FC_TRIAL_IMAGE") == "zip" else "/usr/bin/python3",
         "-c",
-        'import urllib.request; urllib.request.urlopen("http://127.0.0.1:5002/readyz",timeout=1)',
+        f'import urllib.request; urllib.request.urlopen("http://127.0.0.1:{port}/readyz",timeout=1)',
     ],
     "interval": "3s",
     "timeout": "2s",

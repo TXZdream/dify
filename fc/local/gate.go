@@ -93,7 +93,12 @@ func main() {
 	u, _ := url.Parse(target)
 	proxy := httputil.NewSingleHostReverseProxy(u)
 	proxy.FlushInterval = -1
-	srv := http.Server{Addr: ":5002", Handler: handler(ready, proxy, 30*time.Second), ReadHeaderTimeout: 5 * time.Second}
+	// Preserve the external listener before setting the child daemon's port.
+	port := os.Getenv("SERVER_PORT")
+	if port == "" {
+		port = "5002"
+	}
+	srv := http.Server{Addr: ":" + port, Handler: handler(ready, proxy, 30*time.Second), ReadHeaderTimeout: 5 * time.Second}
 	go func() { log.Fatal(srv.ListenAndServe()) }()
 	if err := os.Setenv("SERVER_PORT", "5004"); err != nil {
 		log.Fatal(err)
