@@ -40,4 +40,5 @@ for name in api web plugin; do
     cp "$work/start-$name" "$work/$name/bootstrap"
     chmod +x "$work/$name/bootstrap"
 done
+cp fc/zip/fc_{api,warm}.py "$work/api/"
 python3 fc/zip/pack.py "$work"

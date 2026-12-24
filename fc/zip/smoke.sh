@@ -27,7 +27,7 @@ for name,folder in (("plugin_daemon","plugin"),("web","web"),("api","api")):
     service.pop("healthcheck",None)
     if name=="api":
         service["volumes"].append(f"{base}/layer:/opt:ro")
-        service["environment"].update(OPENDAL_FS_ROOT="/tmp/storage",MIGRATION_ENABLED="true")
+        service["environment"].update(OPENDAL_FS_ROOT="/tmp/storage",MIGRATION_ENABLED="true",FC_BUILD_PROFILE="1")
     if folder=="plugin":
         service["environment"].update(DIFY_BOOTSTRAP="true", SERVER_PORT="9000")
         s["api"]["environment"]["PLUGIN_DAEMON_URL"]="http://plugin_daemon:9000"
@@ -44,6 +44,17 @@ for i in {1..100}; do
     sleep 2
 done
 curl -fsS http://127.0.0.1:18761/health
+# Profile on the exact interpreter and source paths used by FC. Only cache
+# compiled packaged sources. No temporary configuration enters the release.
+d exec -T -e PYTHONHOME=/opt -e LD_LIBRARY_PATH=/opt -e PYTHONPATH=/code:/opt/site:/code/site api /code/python3.13 -B - < ../fc/zip/bytecode.py
+docker cp "$(d ps -q api):/tmp/fc-pyc" "$base/fc-pyc"
+python3 ../fc/zip/cache_layers.py "$base" ../dist
+for f in ../dist/api-layer-*.zip; do unzip -qo "$f" 'fc-pyc/*' -d "$base/layer"; done
+chmod -R a+rX "$base/layer/fc-pyc"
+sed -i 's/"FC_BUILD_PROFILE": "1"/"FC_BUILD_PROFILE": "0"/;s/"MIGRATION_ENABLED": "true"/"MIGRATION_ENABLED": "false"/' probe.json
+d up -d --no-deps --force-recreate api
+curl -fsS --retry-all-errors --retry 50 --retry-delay 1 --max-time 10 http://127.0.0.1:18761/health
+d logs api | grep 'fc_start phase=app_ready'
 curl -fsS --retry-all-errors --retry 12 --retry-connrefused --retry-delay 2 --max-time 10 -o /dev/null http://127.0.0.1:18762/signin
 curl -fsSL --retry 3 'https://marketplace.dify.ai/api/v1/plugins/download?unique_identifier=langgenius/openai_api_compatible:0.0.92@bbb7f06933fe6911112e85a527e607eb210a0eadc6adf1fcee2d7d25220aa3ef' -o openai.difypkg
 echo '8d0505a7e6ab3f57f8933757262c1b0240f31f1ff6a4f0e2362074911d01e677  openai.difypkg' | sha256sum -c -

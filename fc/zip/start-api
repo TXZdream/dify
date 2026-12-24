@@ -1,10 +1,15 @@
 #!/bin/bash
 set -eu
 cd /code
+echo fc_start phase=bootstrap
+export PYTHONPYCACHEPREFIX=/opt/fc-pyc
 export LOG_FILE="" HOME=/tmp FLASK_APP=app.py PYTHONDONTWRITEBYTECODE=1 GIT_PYTHON_REFRESH=quiet
 export PYTHONHOME=/opt PYTHONPATH=/code:/code/site:/opt/site LD_LIBRARY_PATH=/opt:${LD_LIBRARY_PATH:-}
 export SSL_CERT_FILE=/opt/ca.pem MAGIC=/opt/magic.mgc NLTK_DATA=/opt/nltk_data TIKTOKEN_CACHE_DIR=/code/.tiktoken_cache
 export PATH="/code:$PATH"
 if [[ ${MIGRATION_ENABLED:-false} == true ]]; then ./python3.13 -m flask upgrade-db; fi
+if [[ ${MIGRATION_ENABLED:-false} != true && ${FC_WARM_PLUGIN:-false} == true ]]; then
+    ./python3.13 /code/fc_warm.py &
+fi
 exec ./python3.13 -m gunicorn --no-control-socket --bind 0.0.0.0:5001 --workers 1 \
-  --worker-class geventwebsocket.gunicorn.workers.GeventWebSocketWorker --worker-connections 10 --timeout 600 app:socketio_app
+  --worker-class geventwebsocket.gunicorn.workers.GeventWebSocketWorker --worker-connections 10 --timeout 600 fc_api:socketio_app
