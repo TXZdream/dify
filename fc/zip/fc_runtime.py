@@ -13,7 +13,33 @@ import extensions
 controllers.__path__.insert(0, "/code/fc_workflow/controllers")
 extensions.__path__.insert(0, "/code/fc_workflow/extensions")
 
-from app import flask_app
+# The registry imports many model classes for optional services. Build their
+# validators/serializers on first use. Only change inheritance during this
+# single-worker bootstrap, before any request is accepted.
+def load_app():
+    if os.getenv("DIFY_DEFER_SCHEMAS", "false") != "true":
+        from app import flask_app
+        return flask_app
+
+    from pydantic import BaseModel
+    from pydantic_settings import BaseSettings
+
+    defaults = [BaseModel.model_config, BaseSettings.model_config]
+    saved = [cfg.copy() for cfg in defaults]
+    try:
+        for cfg in defaults:
+            cfg["defer_build"] = True
+        from app import flask_app
+        return flask_app
+    finally:
+        for cfg, previous in zip(defaults, saved):
+            if "defer_build" in previous:
+                cfg["defer_build"] = previous["defer_build"]
+            else:
+                cfg.pop("defer_build", None)
+
+
+flask_app = load_app()
 from flask import request
 from werkzeug.wrappers import Response
 

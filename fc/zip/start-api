@@ -15,7 +15,7 @@ case "${DIFY_FC_ROLE:-api}" in
     *) exit 1 ;;
 esac
 if [[ ${MIGRATION_ENABLED:-false} == true ]]; then ./python3.13 -m flask upgrade-db; fi
-if [[ ${MIGRATION_ENABLED:-false} != true && ${FC_WARM_PLUGIN:-false} == true ]]; then
+if [[ ${MIGRATION_ENABLED:-false} != true && ( -n ${DIFY_WARMUP_ENDPOINTS:-} || ${FC_WARM_PLUGIN:-false} == true ) ]]; then
     ./python3.13 /code/fc_warm.py &
 fi
 exec ./python3.13 -m gunicorn --no-control-socket --bind 0.0.0.0:5001 --workers 1 \

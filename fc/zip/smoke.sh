@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+python3 fc/zip/test_warm.py
 base="$RUNNER_TEMP/check"
 mkdir -p "$base"/{web,plugin,api,layer}
 chmod 755 "$base" "$base"/*
@@ -78,7 +79,7 @@ import json
 from pathlib import Path
 p = Path("probe.json")
 cfg = json.loads(p.read_text())
-cfg["services"]["api"]["environment"].update(DIFY_FC_ROLE="runtime", MIGRATION_ENABLED="false")
+cfg["services"]["api"]["environment"].update(DIFY_FC_ROLE="runtime", MIGRATION_ENABLED="false", DIFY_DEFER_SCHEMAS="true")
 p.write_text(json.dumps(cfg))
 PY
 d up -d --no-deps --force-recreate api

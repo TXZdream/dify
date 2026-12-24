@@ -27,5 +27,5 @@ for name in ("console", "web", "service_api"):
 
     app.register_blueprint(bp)
 """)
-for name in ("ext_commands", "ext_fastopenapi"):
+for name in ("ext_commands", "ext_fastopenapi", "ext_migrate"):
     (extensions / f"{name}.py").write_text("def init_app(app):\n    pass\n")
