@@ -27,6 +27,7 @@ for name,folder in (("plugin_daemon","plugin"),("web","web"),("api","api")):
     service.pop("healthcheck",None)
     if name=="api":
         service["volumes"].append(f"{base}/layer:/opt:ro")
+        service["volumes"].append("../fc/zip/check_documents.py:/check_documents.py:ro")
         service["environment"].update(OPENDAL_FS_ROOT="/tmp/storage",MIGRATION_ENABLED="true",FC_BUILD_PROFILE="1")
     if folder=="plugin":
         service["environment"].update(DIFY_BOOTSTRAP="true", SERVER_PORT="9000")
@@ -44,6 +45,7 @@ for i in {1..100}; do
     sleep 2
 done
 curl -fsS http://127.0.0.1:18761/health
+d logs api | grep 'Verified lazy document imports'
 # Profile on the exact interpreter and source paths used by FC. Only cache
 # compiled packaged sources. No temporary configuration enters the release.
 d exec -T -e PYTHONHOME=/opt -e LD_LIBRARY_PATH=/opt -e PYTHONPATH=/code:/opt/site:/code/site api /code/python3.13 -B - < ../fc/zip/bytecode.py

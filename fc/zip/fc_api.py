@@ -18,3 +18,6 @@ if os.environ.get("FC_BUILD_PROFILE") == "1":
                     and p.startswith(("/code/", "/opt/")) and p.endswith(".py")})
     with open("/tmp/fc-imports.json", "w") as out:
         json.dump(files, out)
+    import runpy
+
+    runpy.run_path("/check_documents.py")

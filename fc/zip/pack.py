@@ -43,6 +43,11 @@ def weight(src):
 
 shutil.rmtree(work / "api/.venv")
 site = work / "libs/site"
+# Remove only dependency test suites. Keep public testing helpers and data.
+for package in ("pandas", "numpy", "sympy"):
+    for tests in sorted((site / package).rglob("tests"), reverse=True):
+        if tests.is_dir() and not tests.is_symlink():
+            shutil.rmtree(tests)
 bins = [
     work / "libs",
     work / "extras1",
@@ -61,6 +66,8 @@ for p in sorted(site.iterdir()):
     if key == "psycopg2_binary":
         key = "psycopg2"
     groups.setdefault(key, []).append(p)
+# Leave room for the shared /opt bytecode tree by filling /code first.
+sizes[-1] -= 14_000_000
 packages = [
     (sum(weight(p) if p.is_dir() else p.stat().st_size for p in paths), paths)
     for paths in groups.values()
@@ -72,6 +79,8 @@ for size, paths in sorted(packages, reverse=True):
         (bins[i] / "site").mkdir(parents=True, exist_ok=True)
         for p in paths:
             p.rename(bins[i] / "site" / p.name)
+if sizes[-1] + 14_000_000 > 498_000_000:
+    raise ValueError("API expanded size exceeds budget")
 jobs = [(name, work / name) for name in ("api", "plugin", "web")]
 jobs += [(f"api-layer-{i}", folder) for i, folder in enumerate(bins[:4])]
 with ThreadPoolExecutor(max_workers=3) as pool:

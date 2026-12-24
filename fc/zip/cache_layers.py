@@ -23,7 +23,7 @@ for path in sorted(files, key=lambda p: (p.relative_to(root).parts[1] != "code",
         sizes[i] += size
         assigned[i].append(path)
 print("Cached startup modules", sum(map(len, assigned)), "of", len(files), flush=True)
-assert sum(map(len, assigned)) > 500
+assert sum(map(len, assigned)) >= len(files) * 0.99
 for layer, paths, expanded in zip(layers, assigned, sizes):
     with zipfile.ZipFile(layer, "a", compression=zipfile.ZIP_DEFLATED, compresslevel=2) as z:
         for path in paths:
