@@ -51,17 +51,27 @@ bins = [
     work / "api",
 ]
 sizes = [weight(bins[0]) - weight(site), 0, 0, 0, weight(work / "api")]
+# auditwheel extensions load sibling libraries via $ORIGIN. Keep the
+# extension and its .libs directory in the same site, including renamed wheels.
+groups = {}
+for p in sorted(site.iterdir()):
+    if p.name == "__pycache__":
+        continue
+    key = p.name.removesuffix(".libs")
+    if key == "psycopg2_binary":
+        key = "psycopg2"
+    groups.setdefault(key, []).append(p)
 packages = [
-    (weight(p) if p.is_dir() else p.stat().st_size, p)
-    for p in site.iterdir()
-    if p.name != "__pycache__"
+    (sum(weight(p) if p.is_dir() else p.stat().st_size for p in paths), paths)
+    for paths in groups.values()
 ]
-for size, p in sorted(packages, reverse=True):
+for size, paths in sorted(packages, reverse=True):
     i = sizes.index(min(sizes))
     sizes[i] += size
     if i:
         (bins[i] / "site").mkdir(parents=True, exist_ok=True)
-        p.rename(bins[i] / "site" / p.name)
+        for p in paths:
+            p.rename(bins[i] / "site" / p.name)
 jobs = [(name, work / name) for name in ("api", "plugin", "web")]
 jobs += [(f"api-layer-{i}", folder) for i, folder in enumerate(bins[:4])]
 with ThreadPoolExecutor(max_workers=3) as pool:
