@@ -70,3 +70,24 @@ python3 ../fc/local/race.py 5
 python3 ../fc/local/plugin.py bind llm responses
 python3 ../fc/local/race.py 5 probe.json responses
 python3 ../fc/local/probe.py draft
+
+# Restart the same read-only ZIP as the private runner. The console is down
+# during these calls, so they cannot silently fall back to the management API.
+python3 - <<'PY'
+import json
+from pathlib import Path
+p = Path("probe.json")
+cfg = json.loads(p.read_text())
+cfg["services"]["api"]["environment"].update(DIFY_FC_ROLE="runtime", MIGRATION_ENABLED="false")
+p.write_text(json.dumps(cfg))
+PY
+d up -d --no-deps --force-recreate api
+url=http://127.0.0.1:18761
+curl -fsS --retry-all-errors --retry 40 --retry-delay 1 --max-time 10 "$url/health"
+d logs api | grep 'phase=app_ready .*role=runtime'
+for path in /console/api/setup /api/parameters /v1/workflows/logs /threads /socket.io/; do
+    test "$(curl -so /dev/null -w '%{http_code}' "$url$path")" = 404
+done
+test "$(curl -so /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"response_mode":"blocking","user":"test","inputs":{}}' "$url/v1/workflows/run")" = 401
+test "$(curl -so /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"response_mode":"streaming"}' "$url/v1/workflows/run")" = 400
+python3 ../fc/local/race.py 3 probe.json responses
